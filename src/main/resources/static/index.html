@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Technical Drawing Measurement System</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        h1 {
+            color: #333;
+            text-align: center;
+        }
+        
+        .tab-container {
+            margin: 20px 0;
+        }
+        
+        .tab-button {
+            padding: 10px 20px;
+            background-color: #ddd;
+            border: none;
+            cursor: pointer;
+            margin-right: 5px;
+        }
+        
+        .tab-button.active {
+            background-color: #4CAF50;
+            color: white;
+        }
+        
+        .tab-content {
+            display: none;
+            padding: 20px;
+            border: 1px solid #ddd;
+            margin-top: -1px;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        .form-group {
+            margin: 15px 0;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        
+        .form-group button {
+            padding: 10px 20px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-right: 10px;
+        }
+        
+        .form-group button:hover {
+            background-color: #45a049;
+        }
+        
+        .form-group button.delete-btn {
+            background-color: #f44336;
+        }
+        
+        .form-group button.delete-btn:hover {
+            background-color: #da190b;
+        }
+        
+        .image-container {
+            position: relative;
+            margin: 20px 0;
+            text-align: center;
+        }
+        
+        #technicalDrawing {
+            max-width: 100%;
+            max-height: 600px;
+            border: 1px solid #ddd;
+        }
+        
+        .measurement-point {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            background-color: red;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            cursor: pointer;
+            z-index: 10;
+        }
+        
+        .measurement-point::after {
+            content: attr(data-point-name);
+            position: absolute;
+            top: -20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: red;
+            color: white;
+            padding: 2px 5px;
+            border-radius: 3px;
+            font-size: 10px;
+            white-space: nowrap;
+        }
+        
+        .points-list {
+            margin: 20px 0;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        
+        .point-item {
+            padding: 10px;
+            border: 1px solid #eee;
+            margin: 5px 0;
+            border-radius: 4px;
+        }
+        
+        .point-item input {
+            width: 80px;
+            padding: 5px;
+            margin: 0 5px;
+        }
+        
+        .status-message {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+        
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Technical Drawing Measurement System</h1>
+        
+        <div class="tab-container">
+            <button class="tab-button active" onclick="openTab('upload-tab', this)">Upload Drawing</button>
+            <button class="tab-button" onclick="openTab('define-points-tab', this)">Define Measurement Points</button>
+            <button class="tab-button" onclick="openTab('measure-tab', this)">Enter Measurements</button>
+        </div>
+        
+        <div id="upload-tab" class="tab-content active">
+            <h2>Upload Technical Drawing</h2>
+            <div class="form-group">
+                <label for="stockCode">Stock Code:</label>
+                <input type="text" id="stockCode" placeholder="Enter stock code">
+            </div>
+            <div class="form-group">
+                <label for="drawingName">Drawing Name:</label>
+                <input type="text" id="drawingName" placeholder="Enter drawing name">
+            </div>
+            <div class="form-group">
+                <label for="drawingFile">Select Drawing File:</label>
+                <input type="file" id="drawingFile" accept="image/*">
+            </div>
+            <div class="form-group">
+                <button onclick="uploadDrawing()">Upload Drawing</button>
+            </div>
+            <div id="upload-status"></div>
+        </div>
+        
+        <div id="define-points-tab" class="tab-content">
+            <h2>Define Measurement Points</h2>
+            <div class="form-group">
+                <label for="searchStockCode">Stock Code:</label>
+                <input type="text" id="searchStockCode" placeholder="Enter stock code to load drawing">
+                <button onclick="loadDrawingForPoints()">Load Drawing</button>
+            </div>
+            
+            <div class="image-container" id="drawingContainer" style="display: none;">
+                <img id="technicalDrawing" alt="Technical Drawing">
+            </div>
+            
+            <div class="form-group" id="pointDefinition" style="display: none;">
+                <h3>Add Measurement Point</h3>
+                <div class="form-group">
+                    <label for="pointName">Point Name:</label>
+                    <input type="text" id="pointName" placeholder="Enter point name (e.g., Length A)">
+                </div>
+                <div class="form-group">
+                    <label for="requiredValue">Required Value:</label>
+                    <input type="number" id="requiredValue" step="0.01" placeholder="Enter required value">
+                </div>
+                <div class="form-group">
+                    <label for="tolerance">Tolerance:</label>
+                    <input type="number" id="tolerance" step="0.01" placeholder="Enter tolerance">
+                </div>
+                <button onclick="addMeasurementPoint()">Add Point</button>
+            </div>
+            
+            <div class="points-list" id="pointsList" style="display: none;">
+                <h3>Defined Measurement Points</h3>
+                <div id="pointsContainer"></div>
+                <button onclick="saveMeasurementPoints()" style="margin-top: 10px;">Save All Points</button>
+            </div>
+            <div id="points-status"></div>
+        </div>
+        
+        <div id="measure-tab" class="tab-content">
+            <h2>Enter Measurement Values</h2>
+            <div class="form-group">
+                <label for="measureStockCode">Stock Code:</label>
+                <input type="text" id="measureStockCode" placeholder="Enter stock code to load drawing">
+                <button onclick="loadDrawingForMeasure()">Load Drawing</button>
+            </div>
+            
+            <div class="image-container" id="measureContainer" style="display: none;">
+                <img id="measureDrawing" alt="Technical Drawing">
+            </div>
+            
+            <div class="points-list" id="measurePointsList" style="display: none;">
+                <h3>Measurement Points with Values</h3>
+                <div id="measurePointsContainer"></div>
+                <button onclick="updateMeasurementValues()" style="margin-top: 10px;">Save Measurements</button>
+            </div>
+            <div id="measure-status"></div>
+        </div>
+    </div>
+
+    <script>
+        let currentDrawingId = null;
+        let measurementPoints = [];
+        let selectedX = 0;
+        let selectedY = 0;
+        
+        function openTab(tabId, element) {
+            // Hide all tab contents
+            const tabContents = document.getElementsByClassName("tab-content");
+            for (let i = 0; i < tabContents.length; i++) {
+                tabContents[i].classList.remove("active");
+            }
+            
+            // Remove active class from all tab buttons
+            const tabButtons = document.getElementsByClassName("tab-button");
+            for (let i = 0; i < tabButtons.length; i++) {
+                tabButtons[i].classList.remove("active");
+            }
+            
+            // Show the selected tab content and mark button as active
+            document.getElementById(tabId).classList.add("active");
+            element.classList.add("active");
+        }
+        
+        async function uploadDrawing() {
+            const stockCode = document.getElementById('stockCode').value;
+            const drawingName = document.getElementById('drawingName').value;
+            const fileInput = document.getElementById('drawingFile');
+            
+            if (!stockCode || !drawingName || !fileInput.files[0]) {
+                showStatus('upload-status', 'Please fill all fields and select a file', 'error');
+                return;
+            }
+            
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+            formData.append('stockCode', stockCode);
+            formData.append('drawingName', drawingName);
+            
+            try {
+                const response = await fetch('/api/technicaldrawings/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showStatus('upload-status', 'Drawing uploaded successfully!', 'success');
+                    document.getElementById('stockCode').value = '';
+                    document.getElementById('drawingName').value = '';
+                    fileInput.value = '';
+                } else {
+                    showStatus('upload-status', result.message || 'Upload failed', 'error');
+                }
+            } catch (error) {
+                showStatus('upload-status', 'Error uploading drawing: ' + error.message, 'error');
+            }
+        }
+        
+        async function loadDrawingForPoints() {
+            const stockCode = document.getElementById('searchStockCode').value;
+            
+            if (!stockCode) {
+                showStatus('points-status', 'Please enter a stock code', 'error');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/api/technicaldrawings/bystockcode/${stockCode}`);
+                const result = await response.json();
+                
+                if (result.success) {
+                    const drawing = result.data;
+                    currentDrawingId = drawing.id;
+                    
+                    // Display the drawing
+                    document.getElementById('technicalDrawing').src = `/${drawing.drawingPath}`;
+                    document.getElementById('drawingContainer').style.display = 'block';
+                    document.getElementById('pointDefinition').style.display = 'block';
+                    
+                    // Load existing measurement points
+                    await loadMeasurementPoints(currentDrawingId);
+                    
+                    // Add click event to image for point selection
+                    const img = document.getElementById('technicalDrawing');
+                    img.onclick = function(e) {
+                        // Get position relative to image
+                        const rect = img.getBoundingClientRect();
+                        selectedX = e.clientX - rect.left;
+                        selectedY = e.clientY - rect.top;
+                        
+                        // Remove any existing markers
+                        const existingMarkers = document.querySelectorAll('.measurement-point');
+                        existingMarkers.forEach(marker => marker.remove());
+                        
+                        // Create new marker
+                        const marker = document.createElement('div');
+                        marker.className = 'measurement-point';
+                        marker.style.left = selectedX + 'px';
+                        marker.style.top = selectedY + 'px';
+                        marker.setAttribute('data-point-name', 'New Point');
+                        img.parentElement.appendChild(marker);
+                    };
+                    
+                } else {
+                    showStatus('points-status', result.message || 'Drawing not found', 'error');
+                    document.getElementById('drawingContainer').style.display = 'none';
+                    document.getElementById('pointDefinition').style.display = 'none';
+                    document.getElementById('pointsList').style.display = 'none';
+                }
+            } catch (error) {
+                showStatus('points-status', 'Error loading drawing: ' + error.message, 'error');
+            }
+        }
+        
+        async function loadMeasurementPoints(drawingId) {
+            try {
+                const response = await fetch(`/api/technicaldrawings/points/${drawingId}`);
+                const result = await response.json();
+                
+                if (result.success) {
+                    measurementPoints = result.data;
+                    displayMeasurementPoints();
+                    document.getElementById('pointsList').style.display = 'block';
+                } else {
+                    measurementPoints = [];
+                    document.getElementById('pointsList').style.display = 'none';
+                }
+            } catch (error) {
+                console.error('Error loading measurement points:', error);
+                measurementPoints = [];
+                document.getElementById('pointsList').style.display = 'none';
+            }
+        }
+        
+        function displayMeasurementPoints() {
+            const container = document.getElementById('pointsContainer');
+            container.innerHTML = '';
+            
+            measurementPoints.forEach((point, index) => {
+                const pointDiv = document.createElement('div');
+                pointDiv.className = 'point-item';
+                pointDiv.innerHTML = `
+                    <div>
+                        <strong>${point.pointName}</strong> - 
+                        Required: ${point.requiredValue}, 
+                        Tolerance: ±${point.tolerance}, 
+                        Position: (${point.xCoordinate}, ${point.yCoordinate})
+                        <button class="delete-btn" onclick="deleteMeasurementPoint(${point.id}, ${index})">Delete</button>
+                    </div>
+                `;
+                container.appendChild(pointDiv);
+            });
+        }
+        
+        async function addMeasurementPoint() {
+            const pointName = document.getElementById('pointName').value;
+            const requiredValue = parseFloat(document.getElementById('requiredValue').value);
+            const tolerance = parseFloat(document.getElementById('tolerance').value);
+            
+            if (!pointName || isNaN(requiredValue) || isNaN(tolerance)) {
+                showStatus('points-status', 'Please fill all fields with valid values', 'error');
+                return;
+            }
+            
+            if (!currentDrawingId) {
+                showStatus('points-status', 'No drawing loaded', 'error');
+                return;
+            }
+            
+            const newPoint = {
+                pointName: pointName,
+                xCoordinate: selectedX,
+                yCoordinate: selectedY,
+                requiredValue: requiredValue,
+                tolerance: tolerance
+            };
+            
+            measurementPoints.push(newPoint);
+            
+            // Update the marker name
+            const markers = document.querySelectorAll('.measurement-point');
+            if (markers.length > 0) {
+                const lastMarker = markers[markers.length - 1];
+                lastMarker.setAttribute('data-point-name', pointName);
+            }
+            
+            displayMeasurementPoints();
+            
+            // Clear form
+            document.getElementById('pointName').value = '';
+            document.getElementById('requiredValue').value = '';
+            document.getElementById('tolerance').value = '';
+        }
+        
+        async function saveMeasurementPoints() {
+            if (!currentDrawingId) {
+                showStatus('points-status', 'No drawing loaded', 'error');
+                return;
+            }
+            
+            try {
+                const response = await fetch('/api/technicaldrawings/points/save', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        drawingId: currentDrawingId,
+                        measurementPoints: measurementPoints
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showStatus('points-status', 'Measurement points saved successfully!', 'success');
+                    // Reload points to get IDs from server
+                    await loadMeasurementPoints(currentDrawingId);
+                } else {
+                    showStatus('points-status', result.message || 'Failed to save points', 'error');
+                }
+            } catch (error) {
+                showStatus('points-status', 'Error saving measurement points: ' + error.message, 'error');
+            }
+        }
+        
+        async function deleteMeasurementPoint(pointId, index) {
+            // Remove from local array
+            measurementPoints.splice(index, 1);
+            displayMeasurementPoints();
+            
+            // In a real implementation, you might want to also delete from server
+            // For now, we'll just remove from the local list
+        }
+        
+        async function loadDrawingForMeasure() {
+            const stockCode = document.getElementById('measureStockCode').value;
+            
+            if (!stockCode) {
+                showStatus('measure-status', 'Please enter a stock code', 'error');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/api/technicaldrawings/bystockcode/${stockCode}`);
+                const result = await response.json();
+                
+                if (result.success) {
+                    const drawing = result.data;
+                    currentDrawingId = drawing.id;
+                    
+                    // Display the drawing
+                    document.getElementById('measureDrawing').src = `/${drawing.drawingPath}`;
+                    document.getElementById('measureContainer').style.display = 'block';
+                    
+                    // Load measurement points with values
+                    await loadMeasurementPointsForMeasure(currentDrawingId);
+                    
+                } else {
+                    showStatus('measure-status', result.message || 'Drawing not found', 'error');
+                    document.getElementById('measureContainer').style.display = 'none';
+                    document.getElementById('measurePointsList').style.display = 'none';
+                }
+            } catch (error) {
+                showStatus('measure-status', 'Error loading drawing: ' + error.message, 'error');
+            }
+        }
+        
+        async function loadMeasurementPointsForMeasure(drawingId) {
+            try {
+                const response = await fetch(`/api/technicaldrawings/points/${drawingId}`);
+                const result = await response.json();
+                
+                if (result.success) {
+                    const points = result.data;
+                    displayMeasurementPointsForMeasure(points);
+                    document.getElementById('measurePointsList').style.display = 'block';
+                } else {
+                    document.getElementById('measurePointsList').style.display = 'none';
+                }
+            } catch (error) {
+                console.error('Error loading measurement points for measure:', error);
+                document.getElementById('measurePointsList').style.display = 'none';
+            }
+        }
+        
+        function displayMeasurementPointsForMeasure(points) {
+            const container = document.getElementById('measurePointsContainer');
+            container.innerHTML = '';
+            
+            points.forEach(point => {
+                const pointDiv = document.createElement('div');
+                pointDiv.className = 'point-item';
+                pointDiv.innerHTML = `
+                    <div>
+                        <strong>${point.pointName}</strong> - 
+                        Required: ${point.requiredValue}, 
+                        Tolerance: ±${point.tolerance}
+                    </div>
+                    <div>
+                        <label>Measured Value:</label>
+                        <input type="number" id="measuredValue_${point.id}" 
+                               value="${point.measuredValue || ''}" 
+                               step="0.01" 
+                               placeholder="Enter measured value">
+                        <button onclick="updateSingleMeasurement(${point.id})">Update</button>
+                    </div>
+                    <hr>
+                `;
+                container.appendChild(pointDiv);
+            });
+        }
+        
+        async function updateSingleMeasurement(pointId) {
+            const input = document.getElementById(`measuredValue_${pointId}`);
+            const measuredValue = parseFloat(input.value);
+            
+            if (isNaN(measuredValue)) {
+                alert('Please enter a valid measured value');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/api/technicaldrawings/points/${currentDrawingId}`, {
+                    method: 'GET'
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    const allPoints = result.data;
+                    const point = allPoints.find(p => p.id === pointId);
+                    
+                    if (point) {
+                        point.measuredValue = measuredValue;
+                        
+                        const updateResponse = await fetch('/api/technicaldrawings/points/update', {
+                            method: 'PUT',
+                            headers: {
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({
+                                drawingId: currentDrawingId,
+                                measurementPoints: [point]
+                            })
+                        });
+                        
+                        const updateResult = await updateResponse.json();
+                        
+                        if (updateResult.success) {
+                            showStatus('measure-status', 'Measurement updated successfully!', 'success');
+                        } else {
+                            showStatus('measure-status', updateResult.message || 'Failed to update measurement', 'error');
+                        }
+                    }
+                }
+            } catch (error) {
+                showStatus('measure-status', 'Error updating measurement: ' + error.message, 'error');
+            }
+        }
+        
+        async function updateMeasurementValues() {
+            if (!currentDrawingId) {
+                showStatus('measure-status', 'No drawing loaded', 'error');
+                return;
+            }
+            
+            try {
+                // Get all measurement points for this drawing
+                const response = await fetch(`/api/technicaldrawings/points/${currentDrawingId}`);
+                const result = await response.json();
+                
+                if (result.success) {
+                    const points = result.data;
+                    
+                    // Update measured values from form inputs
+                    points.forEach(point => {
+                        const input = document.getElementById(`measuredValue_${point.id}`);
+                        if (input) {
+                            const value = parseFloat(input.value);
+                            if (!isNaN(value)) {
+                                point.measuredValue = value;
+                            }
+                        }
+                    });
+                    
+                    const updateResponse = await fetch('/api/technicaldrawings/points/update', {
+                        method: 'PUT',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            drawingId: currentDrawingId,
+                            measurementPoints: points
+                        })
+                    });
+                    
+                    const updateResult = await updateResponse.json();
+                    
+                    if (updateResult.success) {
+                        showStatus('measure-status', 'All measurements updated successfully!', 'success');
+                    } else {
+                        showStatus('measure-status', updateResult.message || 'Failed to update measurements', 'error');
+                    }
+                } else {
+                    showStatus('measure-status', result.message || 'Failed to get measurement points', 'error');
+                }
+            } catch (error) {
+                showStatus('measure-status', 'Error updating measurements: ' + error.message, 'error');
+            }
+        }
+        
+        function showStatus(elementId, message, type) {
+            const element = document.getElementById(elementId);
+            element.innerHTML = `<div class="status-message ${type}">${message}</div>`;
+            
+            // Auto-hide success messages after 5 seconds
+            if (type === 'success') {
+                setTimeout(() => {
+                    element.innerHTML = '';
+                }, 5000);
+            }
+        }
+    </script>
+</body>
+</html>
